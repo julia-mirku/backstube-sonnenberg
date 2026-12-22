@@ -813,6 +813,11 @@ const urlv=new URLSearchParams(location.search);
 if(urlv.get('hero')==='b')document.body.classList.add('hb');
 
 /* Öffnungszeiten */
+/* 25., 26.12., 1. und 2.1.: Zeiten auf Anfrage; 24. und 31.12. gewohnte Zeiten */
+var JRZ=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Zurich'}));
+function JRA(k){var x=new Date(JRZ.getFullYear(),JRZ.getMonth(),JRZ.getDate()+k);return ['12.25','12.26','1.1','1.2'].indexOf((x.getMonth()+1)+'.'+x.getDate())>=0}
+function JRD(d){return JRA((d-JRZ.getDay()+7)%7)}
+var JRF=JRZ.getMonth()===11&&JRZ.getDate()>17||JRZ.getMonth()===0&&JRZ.getDate()<3;
 const STD={w:{1:[[390,1080]],2:[[390,1080]],3:[[390,1080]],4:[[390,1080]],5:[[390,1080]],6:[[390,840]],0:[[480,690]]},
            u:{1:[],2:[[420,720],[870,1080]],3:[[420,720],[870,1080]],4:[[420,720],[870,1080]],5:[[420,720],[870,1080]],6:[[420,780]],0:[]}};
 const BACK=[2,3,5];const TN=['So','Mo','Di','Mi','Do','Fr','Sa'],TL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
@@ -820,20 +825,21 @@ const hm=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
 function slots(o,d,date){let s=STD[o][d];if(s==='so'){const mo=(date||new Date()).getMonth();return(mo>=10||mo<=3)?[[420,660]]:[]}return s}
 const fmt=s=>s.length?s.map(x=>hm(x[0])+'–'+hm(x[1])).join(' · '):'geschlossen';
 const now=new Date();const today=now.getDay();const nm=now.getHours()*60+now.getMinutes();
-function status(o){const s=slots(o,today);for(const x of s){if(nm>=x[0]&&nm<x[1])return{open:true,t:'offen bis '+hm(x[1])};if(nm<x[0])return{open:false,t:'öffnet '+hm(x[0])}}
-  for(let i=1;i<8;i++){const d=(today+i)%7,dt=new Date(now.getTime()+i*864e5),s2=slots(o,d,dt);if(s2.length)return{open:false,t:'öffnet '+(i===1?'morgen':TN[d])+' '+hm(s2[0][0])}}return{open:false,t:'geschlossen'}}
-function nextBack(){for(let i=0;i<8;i++){const d=(today+i)%7;if(BACK.includes(d)){const dt=new Date(now.getTime()+i*864e5);return {i,d,txt:(i===0?'heute':i===1?'morgen':TL[d])+', '+dt.getDate()+'.'+(dt.getMonth()+1)+'.'}}}}
+function status(o){const s=slots(o,today);if(s.length&&JRA(0))return{open:false,t:'heute Zeiten auf Anfrage'};for(const x of s){if(nm>=x[0]&&nm<x[1])return{open:true,t:'offen bis '+hm(x[1])};if(nm<x[0])return{open:false,t:'öffnet '+hm(x[0])}}
+  for(let i=1;i<8;i++){const d=(today+i)%7,dt=new Date(now.getTime()+i*864e5),s2=slots(o,d,dt);if(s2.length&&JRA(i))return{open:false,t:(i===1?'morgen':TN[d])+' Zeiten auf Anfrage'};if(s2.length)return{open:false,t:'öffnet '+(i===1?'morgen':TN[d])+' '+hm(s2[0][0])}}return{open:false,t:'geschlossen'}}
+function nextBack(){for(let i=0;i<15;i++){const d=(today+i)%7;if(BACK.includes(d)&&!JRA(i)){const dt=new Date(now.getTime()+i*864e5);return {i,d,txt:(i===0?'heute':i===1?'morgen':TL[d])+', '+dt.getDate()+'.'+(dt.getMonth()+1)+'.'}}}}
 $$('[data-heute]').forEach(el=>{const w=status('w'),u=status('u');
   el.innerHTML=`<a class="pill" href="tel:+41710001234"><span class="dot ${w.open?'':'zu'}"></span><b>Gais</b> ${w.t}</a><a class="pill" href="tel:+41710005678"><span class="dot ${u.open?'':'zu'}"></span><b>Bühler</b> ${u.t}</a>`});
-const woche=$('#woche');[1,2,3,4,5,6,0].forEach(d=>{const b=document.createElement('button');b.className='tag'+(BACK.includes(d)?' bt':'')+(d===today?' sel':'');b.dataset.d=d;b.innerHTML=`<b>${TN[d]}</b><span>${d===today?'heute':BACK.includes(d)?'Backtag':'&nbsp;'}</span>`;b.onclick=()=>zeigTag(d);woche.appendChild(b)});
+const woche=$('#woche');[1,2,3,4,5,6,0].forEach(d=>{const b=document.createElement('button');b.className='tag'+(BACK.includes(d)?' bt':'')+(d===today?' sel':'');b.dataset.d=d;b.innerHTML=`<b>${TN[d]}</b><span>${d===today?'heute':BACK.includes(d)&&!JRD(d)?'Backtag':'&nbsp;'}</span>`;b.onclick=()=>zeigTag(d);woche.appendChild(b)});
+const zeitT=(o,d)=>slots(o,d).length&&JRD(d)?'Zeiten auf Anfrage':fmt(slots(o,d));
 function zeigTag(d){$$('.tag').forEach(t=>t.classList.toggle('sel',+t.dataset.d===d));
   const extra='';
-  $('#zeiten2').innerHTML=`<div class="ort"><div class="o">Gais</div><div class="h">${fmt(slots('w',d))}</div></div><div class="ort"><div class="o">Bühler</div><div class="h">${fmt(slots('u',d))}</div>${extra}</div>`;
-  const nb=nextBack();$('#bthint').innerHTML=`<span><i></i>${BACK.includes(d)?'<b>'+TL[d]+': Ofentag für den Versand.</b>':TL[d]+': kein Versand-Ofen.'}</span><span>Nächster Ofentag: <b>${nb.txt}</b></span><span>Bis 12 Uhr bestellt – am nächsten Backtag gebacken</span>`}
+  $('#zeiten2').innerHTML=`<div class="ort"><div class="o">Gais</div><div class="h">${zeitT('w',d)}</div></div><div class="ort"><div class="o">Bühler</div><div class="h">${zeitT('u',d)}</div>${extra}</div>`;
+  const nb=nextBack();$('#bthint').innerHTML=`<span><i></i>${BACK.includes(d)&&!JRD(d)?'<b>'+TL[d]+': Ofentag für den Versand.</b>':TL[d]+': kein Versand-Ofen.'}</span><span>Nächster Ofentag: <b>${nb.txt}</b></span><span>Bis 12 Uhr bestellt – am nächsten Backtag gebacken</span>`}
 zeigTag(today);
-$$('[data-std]').forEach(ul=>{const o=ul.dataset.std;ul.innerHTML=[[2,'Di–Fr'],[1,'Montag'],[6,'Samstag'],[0,'Sonntag']].map(([d,l])=>`<li><span>${l}</span><span>${fmt(slots(o,d,new Date(2026,5,1)))}</span></li>`).join('')});
-$('[data-cafe="w"]').textContent='Mo–Fr 6:30–18:00 · Sa 6:30–14:00 · So 8:00–11:30.';
-$('[data-cafe="u"]').textContent='Di–Fr 7:00–12:00 und 14:30–18:00 · Sa 7:00–13:00 · So und Mo geschlossen.';
+$$('[data-std]').forEach(ul=>{const o=ul.dataset.std;ul.innerHTML=[[2,'Di–Fr'],[1,'Montag'],[6,'Samstag'],[0,'Sonntag']].map(([d,l])=>`<li><span>${l}</span><span>${fmt(slots(o,d,new Date(2026,5,1)))}</span></li>`).join('')+(JRF?'<li><span>25./26.12., 1./2.1.</span><span>auf Anfrage</span></li>':'')});
+$('[data-cafe="w"]').textContent='Mo–Fr 6:30–18:00 · Sa 6:30–14:00 · So 8:00–11:30.'+(JRF?' 25., 26.12., 1. und 2.1.: Zeiten auf Anfrage':'');
+$('[data-cafe="u"]').textContent='Di–Fr 7:00–12:00 und 14:30–18:00 · Sa 7:00–13:00 · So und Mo geschlossen.'+(JRF?' 25., 26.12., 1. und 2.1.: Zeiten auf Anfrage':'');
 
 /* Paket */
 let korb={};try{korb=JSON.parse(localStorage.getItem('sonnPaket')||'{}')}catch(e){}
