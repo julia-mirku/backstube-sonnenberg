@@ -1169,5 +1169,9 @@ html body #jr-back#jr-back{position:static!important;display:flex!important;widt
 }
 </style>
 <style id="zeilen-22-12">@media (min-height:501px){.mmenu a.btn{padding:14px 22px}}@media (max-height:500px){.mmenu a.btn{padding:10px 16px}}</style>
+<script id="mitternacht-22-12">/* Seite über Mitternacht offen: beim Zurückkommen frisch laden, damit «heute» stimmt; Eingetipptes bleibt */
+(function(){function t(){try{return new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Zurich'})}catch(e){return new Date().toDateString()}}var a=t();
+function p(){if(document.hidden||t()===a)return;if([].some.call(document.querySelectorAll('input,textarea'),function(e){return !/^(checkbox|radio|hidden|submit|button|range)$/.test(e.type)&&e.value&&e.value!==e.defaultValue}))return;a=t();location.reload()}
+document.addEventListener('visibilitychange',p);addEventListener('pageshow',p)})();</script>
 </body>
 </html>
